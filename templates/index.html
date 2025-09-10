@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Tarjeta de Empleado - Casco Inteligente</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        margin: 0;
+        padding: 0;
+        background: #f4f6f9;
+        color: #333;
+      }
+      header {
+        background: linear-gradient(135deg, #003366, #0055aa);
+        color: white;
+        padding: 20px;
+        text-align: center;
+        box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+      }
+      header h1 {
+        margin: 0;
+        font-size: 28px;
+      }
+      header p {
+        margin: 5px 0 0;
+        font-size: 16px;
+        opacity: 0.9;
+      }
+      main {
+        padding: 30px;
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 20px;
+        max-width: 1200px;
+        margin: auto;
+      }
+      .profile-card {
+        background: white;
+        border-radius: 15px;
+        padding: 25px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        display: grid;
+        grid-template-columns: 120px 1fr;
+        gap: 20px;
+        align-items: center;
+      }
+      .profile-card img {
+        width: 120px;
+        height: 120px;
+        border-radius: 50%;
+        border: 3px solid #0055aa;
+        object-fit: cover;
+      }
+      .profile-info h2 {
+        margin: 0;
+        color: #003366;
+        font-size: 22px;
+      }
+      .profile-info p {
+        margin: 4px 0;
+        font-size: 15px;
+      }
+      .sensors {
+        grid-column: span 2;
+        margin-top: 20px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 15px;
+      }
+      .sensor-card {
+        background: #f9fbff;
+        border: 1px solid #dce3f0;
+        border-radius: 12px;
+        padding: 15px;
+        text-align: center;
+        transition: transform 0.2s;
+      }
+      .sensor-card:hover {
+        transform: translateY(-5px);
+      }
+      .sensor-card h3 {
+        margin: 0;
+        font-size: 16px;
+        color: #555;
+      }
+      .sensor-card span {
+        display: block;
+        font-size: 20px;
+        font-weight: bold;
+        margin-top: 8px;
+        color: #003366;
+      }
+      @media (max-width: 768px) {
+        main {
+          padding: 15px;
+        }
+        .profile-card {
+          grid-template-columns: 1fr;
+          text-align: center;
+        }
+        .profile-card img {
+          margin: auto;
+        }
+        .sensors {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+      @media (max-width: 480px) {
+        .sensors {
+          grid-template-columns: 1fr;
+        }
+      }
+      .risk-bar {
+        margin-top: 20px;
+        text-align: center;
+      }
+      .bar-container {
+        width: 100%;
+        height: 25px;
+        background: #eee;
+        border-radius: 12px;
+        overflow: hidden;
+        margin: 10px 0;
+      }
+      .bar {
+        height: 100%;
+        width: 0%;
+        background: green;
+        transition: width 0.5s ease, background 0.5s ease;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>👷 Casco Inteligente</h1>
+      <p>Ficha personal con monitoreo en tiempo real</p>
+    </header>
+
+    <main>
+      <!-- 🪪 Tarjeta personal -->
+      <div class="profile-card">
+        <img
+          src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
+          alt="Foto empleado"
+        />
+        <div class="profile-info">
+          <div class="risk-bar">
+            <h3>Nivel de riesgo</h3>
+            <div class="bar-container">
+              <div id="bar" class="bar"></div>
+            </div>
+            <p id="riesgo-text">--</p>
+          </div>
+
+          <h2 id="nombre">--</h2>
+          <p><strong>Edad:</strong> <span id="edad">--</span></p>
+          <p><strong>Género:</strong> <span id="genero">--</span></p>
+          <p><strong>Área:</strong> <span id="area">--</span></p>
+          <p><strong>Puesto:</strong> <span id="puesto">--</span></p>
+          <p>
+            <strong>Discapacidades:</strong> <span id="discapacidad">--</span>
+          </p>
+          <p>
+            <strong>Fecha ingreso:</strong> <span id="fechaIngreso">--</span>
+          </p>
+        </div>
+
+        <!-- 📊 Sensores -->
+        <div class="sensors">
+          <div class="sensor-card">
+            <h3>🌡 Temperatura</h3>
+            <span id="temp">-- °C</span>
+          </div>
+          <div class="sensor-card">
+            <h3>💧 Humedad</h3>
+            <span id="hum">-- %</span>
+          </div>
+          <div class="sensor-card">
+            <h3>🔆 LDR</h3>
+            <span id="ldr">--</span>
+          </div>
+          <div class="sensor-card">
+            <h3>💡 LED</h3>
+            <span id="led">--</span>
+          </div>
+          <div class="sensor-card">
+            <h3>🛑 Gas nivel</h3>
+            <span id="gas">--</span>
+          </div>
+          <div class="sensor-card">
+            <h3>🚨 Alarma gas</h3>
+            <span id="gas_alarm">--</span>
+          </div>
+          <div class="sensor-card">
+            <h3>⏱ Última actualización</h3>
+            <span id="hora">--</span>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      // 📡 Cargar datos personales del empleado
+      async function cargarEmpleado() {
+        const res = await fetch("/empleado/1"); // 👈 Endpoint Flask
+        const data = await res.json();
+
+        document.getElementById("nombre").innerText = data.nombre ?? "--";
+        document.getElementById("edad").innerText = data.edad ?? "--";
+        document.getElementById("genero").innerText = data.genero ?? "--";
+        document.getElementById("area").innerText = data.area ?? "--";
+        document.getElementById("puesto").innerText = data.puesto ?? "--";
+        document.getElementById("discapacidad").innerText =
+          data.discapacidades ?? "--";
+        document.getElementById("fechaIngreso").innerText =
+          data.fechaIngreso ?? "--";
+      }
+
+      async function cargarRiesgo() {
+        const res = await fetch("/riesgo/1"); // 👈 idEmpleado
+        const data = await res.json();
+
+        const bar = document.getElementById("bar");
+        const text = document.getElementById("riesgo-text");
+
+        bar.style.width = data.riesgo + "%";
+        bar.style.background = data.color;
+        text.innerText = `${data.nivel} (${data.riesgo}%)`;
+
+        console.log("Factores de riesgo:", data.factores);
+      }
+
+      // Actualizar cada 5s
+      setInterval(cargarRiesgo, 1000);
+      cargarRiesgo();
+
+      // 📡 Actualizar sensores en tiempo real
+      async function actualizarDatos() {
+        const res = await fetch("/get_datos");
+        const data = await res.json();
+
+        document.getElementById("temp").innerText = (data.temp ?? "--") + " °C";
+        document.getElementById("hum").innerText = (data.hum ?? "--") + " %";
+        document.getElementById("ldr").innerText = data.ldr ?? "--";
+        document.getElementById("led").innerText = data.led == 1 ? "ON" : "OFF";
+        document.getElementById("gas").innerText = data.gas ?? "--";
+        document.getElementById("gas_alarm").innerText =
+          data.gas_alarm == 1 ? "⚠️ Detectado" : "✅ Normal";
+        document.getElementById("hora").innerText = data.hora ?? "--";
+      }
+
+      // Inicializar
+      cargarEmpleado();
+      setInterval(actualizarDatos, 1000);
+    </script>
+  </body>
+</html>
