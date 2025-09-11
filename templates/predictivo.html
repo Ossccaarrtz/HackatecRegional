@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Dashboard Predictivo</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 20px;
+        background: #f5f5f5;
+      }
+      h1 {
+        text-align: center;
+      }
+      .card {
+        background: white;
+        padding: 20px;
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        max-width: 500px;
+        margin: auto;
+        text-align: center;
+      }
+      .nivel {
+        font-size: 2em;
+        font-weight: bold;
+        margin: 10px 0;
+      }
+      .Bajo {
+        color: green;
+      }
+      .Moderado {
+        color: orange;
+      }
+      .Alto,
+      .Crítico {
+        color: red;
+      }
+      .probabilidades {
+        margin-top: 15px;
+        text-align: left;
+      }
+      .barra {
+        height: 20px;
+        border-radius: 5px;
+        background: #ddd;
+        margin: 5px 0;
+        overflow: hidden;
+      }
+      .relleno {
+        height: 100%;
+        text-align: center;
+        font-size: 12px;
+        line-height: 20px;
+        color: white;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Predicción de Riesgo en Tiempo Real</h1>
+    <div class="card">
+      <div id="nivel" class="nivel">Esperando datos...</div>
+      <div class="probabilidades" id="probs"></div>
+      <div
+        id="datosSensor"
+        style="margin-top: 15px; font-size: 14px; color: #555"
+      ></div>
+    </div>
+
+    <script>
+      async function actualizarPrediccion() {
+        try {
+          // 1️⃣ Pedir últimos datos reales del Arduino
+          const resDatos = await fetch("/get_datos");
+          const datos = await resDatos.json();
+
+          if (!datos.temp) {
+            document.getElementById("nivel").textContent =
+              "⏳ Sin datos aún...";
+            return;
+          }
+
+          // 2️⃣ Enviar esos datos al modelo ML
+          const body = {
+            edad: 30, // ⚠️ aquí puedes traer la edad real del empleado si la tienes
+            temperatura: datos.temp,
+            humedad: datos.hum,
+            ldr: datos.ldr,
+            gasNivel: datos.gas,
+            gasAlarma: datos.gas_alarm,
+          };
+
+          const res = await fetch("/api/prediccion", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          const json = await res.json();
+
+          // 3️⃣ Mostrar predicción
+          document.getElementById("nivel").textContent = json.prediccion;
+          document.getElementById("nivel").className =
+            "nivel " + json.prediccion;
+
+          // 4️⃣ Mostrar probabilidades
+          let html = "";
+          for (const [clase, prob] of Object.entries(json.probabilidades)) {
+            const porcentaje = (prob * 100).toFixed(1);
+            html += `
+            <div>${clase} (${porcentaje}%)</div>
+            <div class="barra"><div class="relleno" style="width:${porcentaje}%; background:${
+              clase === "Bajo"
+                ? "green"
+                : clase === "Moderado"
+                ? "orange"
+                : "red"
+            }">${porcentaje}%</div></div>
+          `;
+          }
+          document.getElementById("probs").innerHTML = html;
+
+          // 5️⃣ Mostrar datos crudos recibidos del Arduino
+          document.getElementById("datosSensor").innerHTML = `
+          <b>Últimos datos recibidos:</b><br>
+          🌡️ Temp: ${datos.temp} °C<br>
+          💧 Humedad: ${datos.hum} %<br>
+          🔆 Luz (LDR): ${datos.ldr}<br>
+          🛑 Gas: ${datos.gas} (alarma: ${datos.gas_alarm})<br>
+          ⏰ Hora: ${datos.hora}
+        `;
+        } catch (err) {
+          console.error("Error obteniendo predicción:", err);
+        }
+      }
+
+      // Actualizar cada 3 segundos
+      setInterval(actualizarPrediccion, 3000);
+      actualizarPrediccion();
+    </script>
+  </body>
+</html>

@@ -7,6 +7,8 @@ from twilio.rest import Client
 from dotenv import load_dotenv
 import os
 import random
+import pandas as pd
+import joblib
 
 app = Flask(__name__)
 
@@ -28,7 +30,7 @@ load_dotenv()
 
 account_sid = os.getenv("account_sid")
 auth_token = os.getenv("auth_token")
-
+modelo_riesgo = joblib.load("modelo_riesgo.pkl")
 
 client = Client(account_sid, auth_token)
 
@@ -897,6 +899,50 @@ def get_recomendaciones():
     except Exception as e:
         print("❌ Error en get_recomendaciones:", e)
         return jsonify({"error": "Error generando recomendaciones"}), 500
+    
+@app.route("/api/prediccion", methods=["POST"])
+def prediccion_riesgo():
+    try:
+        data = request.get_json()
+        
+        # Validar que vengan todos los datos
+        required = ["edad", "temperatura", "humedad", "ldr", "gasNivel", "gasAlarma"]
+        for r in required:
+            if r not in data:
+                return jsonify({"error": f"Falta el campo {r}"}), 400
+
+        # Convertir a DataFrame para el modelo
+        df = pd.DataFrame([{
+            "edad": data["edad"],
+            "temperatura": data["temperatura"],
+            "humedad": data["humedad"],
+            "ldr": data["ldr"],
+            "gasNivel": data["gasNivel"],
+            "gasAlarma": data["gasAlarma"]
+        }])
+
+        # Hacer predicción
+        pred = modelo_riesgo.predict(df)[0]
+        prob = modelo_riesgo.predict_proba(df)[0]
+
+        return jsonify({
+            "prediccion": pred,
+            "probabilidades": {
+                clase: float(prob[i]) for i, clase in enumerate(modelo_riesgo.classes_)
+            }
+        })
+    
+    
+
+    except Exception as e:
+        print("❌ Error en /api/prediccion:", e)
+        return jsonify({"error": str(e)}), 500
+    
+@app.route("/predictivo")
+def predictivo():
+    return render_template("predictivo.html")
+
+
 
 
 
