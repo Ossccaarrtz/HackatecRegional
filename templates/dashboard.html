@@ -43,10 +43,14 @@
         margin: 5px 0;
         font-size: 15px;
       }
+      #recomendacionesLista li {
+        margin-bottom: 8px;
+        font-size: 15px;
+      }
     </style>
   </head>
   <body>
-    <h1>📊 Dashboard de Seguridad en Tiempo Real</h1>
+    <h1>Dashboard de Seguridad</h1>
 
     <div style="text-align: center">
       <label for="empleado">Seleccionar Empleado: </label>
@@ -78,6 +82,12 @@
         <p class="kpi" id="gasMaxKPI">Gas Máximo: --</p>
         <p class="kpi" id="alarmasKPI">Alarmas: --</p>
         <p class="kpi" id="exposicionKPI">Exposición: -- %</p>
+      </div>
+
+      <!-- Recomendaciones -->
+      <div class="card">
+        <h3>🧠 Recomendaciones</h3>
+        <ul id="recomendacionesLista"></ul>
       </div>
 
       <!-- Gráficas -->
@@ -118,6 +128,11 @@
 
       async function fetchMetricas() {
         const res = await fetch("/api/metricas");
+        return await res.json();
+      }
+
+      async function fetchRecomendaciones() {
+        const res = await fetch("/api/recomendaciones");
         return await res.json();
       }
 
@@ -165,7 +180,6 @@
         const data = await fetchMetricas();
         let empleadoData = data.filter((d) => d.idEmpleado === idEmpleado);
 
-        // 🔹 Filtrar por fecha seleccionada
         if (fechaSeleccionada) {
           empleadoData = empleadoData.filter(
             (d) => d.fecha === fechaSeleccionada
@@ -177,7 +191,6 @@
           return;
         }
 
-        // Ordenar cronológicamente
         empleadoData.sort((a, b) => {
           const fechaA = new Date(
             `${a.fecha}T${String(a.hora).padStart(2, "0")}:00:00`
@@ -188,7 +201,6 @@
           return fechaA - fechaB;
         });
 
-        // KPIs con último registro
         const ultimo = empleadoData[empleadoData.length - 1];
         document.getElementById(
           "tempKPI"
@@ -209,6 +221,31 @@
           "exposicionKPI"
         ).innerText = `Exposición: ${ultimo.indiceExposicion.toFixed(1)} %`;
 
+        // 🔹 Recomendaciones filtradas por fecha
+        const recomendacionesData = await fetchRecomendaciones();
+        const recomendacionesEmpleado = recomendacionesData.filter(
+          (r) =>
+            r.idEmpleado === idEmpleado &&
+            (!fechaSeleccionada || r.fecha === fechaSeleccionada)
+        );
+
+        const lista = document.getElementById("recomendacionesLista");
+        lista.innerHTML = "";
+
+        if (recomendacionesEmpleado.length > 0) {
+          const r = recomendacionesEmpleado[0];
+          const unicas = [...new Set(r.recomendaciones)];
+          unicas.forEach((rec) => {
+            const li = document.createElement("li");
+            li.innerText = rec;
+            lista.appendChild(li);
+          });
+        } else {
+          const li = document.createElement("li");
+          li.innerText = "✅ Sin recomendaciones para esta fecha";
+          lista.appendChild(li);
+        }
+
         // Datos gráficas
         const fechas = empleadoData.map(
           (d) => new Date(`${d.fecha}T${String(d.hora).padStart(2, "0")}:00:00`)
@@ -218,7 +255,6 @@
         const gases = empleadoData.map((d) => d.gasPromedio);
         const alarmas = empleadoData.map((d) => d.alarmasActivadas);
 
-        // Limpiar gráficas previas
         if (tempChart) tempChart.destroy();
         if (humedadChart) humedadChart.destroy();
         if (gasChart) gasChart.destroy();
@@ -301,7 +337,6 @@
         });
       }
 
-      // Eventos
       document
         .getElementById("empleado")
         .addEventListener("change", renderDashboard);
@@ -309,7 +344,6 @@
         .getElementById("fechaFiltro")
         .addEventListener("change", renderDashboard);
 
-      // Inicializar
       cargarEmpleados();
     </script>
   </body>

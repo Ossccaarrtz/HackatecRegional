@@ -822,6 +822,84 @@ def get_empleados():
     except Exception as e:
         print("❌ Error en get_empleados:", e)
         return jsonify([])
+    
+
+@app.route("/api/recomendaciones", methods=["GET"])
+def get_recomendaciones():
+    try:
+        conn = get_connection()
+        cur = conn.cursor()
+
+        # Traer todas las fechas de métricas por empleado
+        cur.execute("""
+            SELECT m.idEmpleado, m.Fecha, m.TempPromedio, m.HumedadPromedio,
+                   m.GasPromedio, m.GasMaximo, m.AlarmasActivadas, m.IndiceExposicion,
+                   e.nombre, e.edad
+            FROM vw_metricas_sensores m
+            INNER JOIN Empleado e ON m.idEmpleado = e.idEmpleado
+            ORDER BY m.idEmpleado, m.Fecha
+        """)
+        rows = cur.fetchall()
+
+        recomendaciones = []
+        for row in rows:
+            idEmpleado = row.idEmpleado
+
+            # 🔹 Traer discapacidades en un query separado
+            cur2 = conn.cursor()
+            cur2.execute("""
+                SELECT d.nombre
+                FROM EmpleadoDiscapacidad ed
+                INNER JOIN Discapacidad d ON ed.idDiscapacidad = d.idDiscapacidad
+                WHERE ed.idEmpleado = ?
+            """, (idEmpleado,))
+            discapacidades_list = [r.nombre for r in cur2.fetchall()]
+            cur2.close()
+
+            discapacidades = ", ".join(discapacidades_list) if discapacidades_list else "Ninguna"
+
+            # Generar sugerencias únicas
+            sugerencias = set()
+            if row.IndiceExposicion > 70:
+                sugerencias.add(" Alta exposición → recomendar rotación de área")
+            if row.AlarmasActivadas > 20:
+                sugerencias.add(" Exceso de alarmas → capacitación en seguridad")
+            if row.TempPromedio > 30 and row.HumedadPromedio > 60:
+                sugerencias.add(" Calor y humedad altos → descanso obligatorio")
+            if row.GasMaximo > 800 or row.GasPromedio > 300:
+                sugerencias.add(" Gas elevado → revisar ventilación")
+
+            disc_lower = discapacidades.lower()
+            if "respir" in disc_lower and (row.GasMaximo > 200 or row.GasPromedio > 150):
+                sugerencias.add("⚠️ Riesgo crítico por discapacidad respiratoria → traslado inmediato")
+            if "visual" in disc_lower and row.IndiceExposicion > 50:
+                sugerencias.add("⚠️ Riesgo por baja visibilidad → reforzar iluminación o cambio de área")
+            if "motriz" in disc_lower and row.IndiceExposicion > 50:
+                sugerencias.add("⚠️ Riesgo de tropiezos por discapacidad motriz → revisar entorno de trabajo")
+            if "auditiv" in disc_lower and row.AlarmasActivadas > 0:
+                sugerencias.add("⚠️ Alarma no percibida por discapacidad auditiva → implementar señal visual/vibración")
+
+            if not sugerencias:
+                sugerencias.add("✅ Condiciones seguras → sin acción requerida")
+
+            recomendaciones.append({
+                "idEmpleado": idEmpleado,
+                "nombre": row.nombre,
+                "edad": row.edad,
+                "fecha": str(row.Fecha),
+                "discapacidades": discapacidades,
+                "recomendaciones": list(sugerencias)
+            })
+
+        conn.close()
+        return jsonify(recomendaciones)
+
+    except Exception as e:
+        print("❌ Error en get_recomendaciones:", e)
+        return jsonify({"error": "Error generando recomendaciones"}), 500
+
+
+
 
 
 
