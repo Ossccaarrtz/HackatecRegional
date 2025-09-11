@@ -6,6 +6,7 @@ from flask import render_template
 from twilio.rest import Client
 from dotenv import load_dotenv
 import os
+import random
 
 app = Flask(__name__)
 
@@ -629,6 +630,146 @@ def perfil_seguridad(idEmpleado):
 def perfil_seguridad_view(idEmpleado):
       return render_template("perfil_seguridad.html", idEmpleado=idEmpleado)
 
+def generar_datos_ficticios(idEmpleado):
+    """Genera lecturas ficticias seguras para un empleado (no generan riesgos)."""
+    return {
+        "temp": round(random.uniform(22, 30), 1),     # Temperatura normal
+        "hum": round(random.uniform(40, 60), 1),      # Humedad cómoda
+        "ldr": random.randint(400, 800),              # Buena iluminación
+        "led": 1,                                     # LED encendido
+        "gas": round(random.uniform(50, 150), 1),     # Gas bajo
+        "gas_alarm": 0,                               # Siempre estable
+        "hora": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    }
+
+@app.route("/simular/<int:idEmpleado>", methods=["POST"])
+def simular_datos(idEmpleado):
+    try:
+        data = generar_datos_ficticios(idEmpleado)
+
+        conn = get_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            INSERT INTO DatosSensores (
+                idEmpleado, temperatura, humedad, ldr, led, gasNivel, gasAlarma, fechaHora
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            idEmpleado,
+            data["temp"],
+            data["hum"],
+            data["ldr"],
+            data["led"],
+            data["gas"],
+            data["gas_alarm"],
+            data["hora"]
+        ))
+
+        cursor.execute("SELECT @@IDENTITY")
+        idDato = cursor.fetchone()[0]
+
+        conn.commit()
+        cursor.close()
+        conn.close()
+
+        evaluar_y_registrar_riesgo(idDato, idEmpleado)  # 🚨 evalúa riesgo con tus reglas
+
+        return jsonify({"status": "ok", "empleado": idEmpleado, "dato": data})
+
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    
+
+import threading
+
+def simular_periodicamente():
+    empleados_ficticios = [2, 3, 4]  # 👈 IDs de empleados ficticios
+    for emp in empleados_ficticios:
+        try:
+            generar = generar_datos_ficticios(emp)
+            conn = get_connection()
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT INTO DatosSensores (idEmpleado, temperatura, humedad, ldr, led, gasNivel, gasAlarma, fechaHora)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                emp, generar["temp"], generar["hum"], generar["ldr"], generar["led"],
+                generar["gas"], generar["gas_alarm"], generar["hora"]
+            ))
+            cursor.execute("SELECT @@IDENTITY")
+            idDato = cursor.fetchone()[0]
+            conn.commit()
+            cursor.close()
+            conn.close()
+            evaluar_y_registrar_riesgo(idDato, emp)
+        except Exception as e:
+            print("Error simulando:", e)
+
+    # Repetir cada 10 segundos
+    threading.Timer(10, simular_periodicamente).start()
+
+# 🔥 Activar simulación automática al iniciar Flask
+simular_periodicamente()
+
+
+@app.route("/api/empleados_con_prediccion", methods=["GET"])
+def empleados_con_prediccion():
+    try:
+        conn = get_connection()
+        cur = conn.cursor()
+
+        cur.execute("""
+            SELECT e.idEmpleado, e.nombre, e.edad,
+                   ISNULL(STUFF((
+                     SELECT ', ' + d.nombre
+                     FROM EmpleadoDiscapacidad ed
+                     INNER JOIN Discapacidad d ON ed.idDiscapacidad = d.idDiscapacidad
+                     WHERE ed.idEmpleado = e.idEmpleado
+                     FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'), ''), 'Ninguna') AS discapacidades
+            FROM Empleado e
+        """)
+        empleados = cur.fetchall()
+
+        lista = []
+        for emp in empleados:
+            # Último sensor
+            cur.execute("""
+                SELECT TOP 1 temperatura, humedad, ldr, led, gasNivel, gasAlarma, fechaHora
+                FROM DatosSensores WHERE idEmpleado = ?
+                ORDER BY fechaHora DESC
+            """, (emp.idEmpleado,))
+            s = cur.fetchone()
+            ultimo = None
+            if s:
+                ultimo = {
+                    "temperatura": float(s.temperatura) if s.temperatura else None,
+                    "humedad": float(s.humedad) if s.humedad else None,
+                    "ldr": s.ldr,
+                    "led": s.led,
+                    "gasNivel": float(s.gasNivel) if s.gasNivel else None,
+                    "gasAlarma": s.gasAlarma,
+                    "fechaHora": s.fechaHora.strftime("%Y-%m-%d %H:%M:%S")
+                }
+            
+            lista.append({
+                "idEmpleado": emp.idEmpleado,
+                "nombre": emp.nombre,
+                "edad": emp.edad,
+                "discapacidades": emp.discapacidades,
+                "ultimoSensor": ultimo
+            })
+        
+        cur.close(); conn.close()
+        return jsonify(lista)
+
+    except Exception as e:
+        print("❌ Error en empleados_con_prediccion:", e)
+        return jsonify({"error": "Error interno"}), 500
+
+
+
+
+
 
 # ==============================
 #  Página principal
@@ -641,4 +782,4 @@ def index():
 # 🚀 Run
 # ==============================
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    app.run(host="0.0.0.0", port=5000, debug=True, use_reloader=False)

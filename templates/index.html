@@ -140,122 +140,158 @@
       <p>Ficha personal con monitoreo en tiempo real</p>
     </header>
 
-    <main>
-      <!-- 🪪 Tarjeta personal -->
-      <div class="profile-card">
-        <img
-          src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
-          alt="Foto empleado"
-        />
-        <div class="profile-info">
-          <div class="risk-bar">
-            <h3>Nivel de riesgo</h3>
-            <div class="bar-container">
-              <div id="bar" class="bar"></div>
-            </div>
-            <p id="riesgo-text">--</p>
-          </div>
-
-          <h2 id="nombre">--</h2>
-          <p><strong>Edad:</strong> <span id="edad">--</span></p>
-          <p><strong>Género:</strong> <span id="genero">--</span></p>
-          <p><strong>Área:</strong> <span id="area">--</span></p>
-          <p><strong>Puesto:</strong> <span id="puesto">--</span></p>
-          <p>
-            <strong>Discapacidades:</strong> <span id="discapacidad">--</span>
-          </p>
-          <p>
-            <strong>Fecha ingreso:</strong> <span id="fechaIngreso">--</span>
-          </p>
-        </div>
-
-        <!-- 📊 Sensores -->
-        <div class="sensors">
-          <div class="sensor-card">
-            <h3>🌡 Temperatura</h3>
-            <span id="temp">-- °C</span>
-          </div>
-          <div class="sensor-card">
-            <h3>💧 Humedad</h3>
-            <span id="hum">-- %</span>
-          </div>
-          <div class="sensor-card">
-            <h3>🔆 LDR</h3>
-            <span id="ldr">--</span>
-          </div>
-          <div class="sensor-card">
-            <h3>💡 LED</h3>
-            <span id="led">--</span>
-          </div>
-          <div class="sensor-card">
-            <h3>🛑 Gas nivel</h3>
-            <span id="gas">--</span>
-          </div>
-          <div class="sensor-card">
-            <h3>🚨 Alarma gas</h3>
-            <span id="gas_alarm">--</span>
-          </div>
-          <div class="sensor-card">
-            <h3>⏱ Última actualización</h3>
-            <span id="hora">--</span>
-          </div>
-        </div>
-      </div>
+    <main id="empleados-container">
+      <!-- Aquí se insertarán dinámicamente las tarjetas -->
     </main>
 
     <script>
-      // 📡 Cargar datos personales del empleado
-      async function cargarEmpleado() {
-        const res = await fetch("/empleado/1"); // 👈 Endpoint Flask
-        const data = await res.json();
+      const empleados = [1, 2, 3, 4]; // 1 = real, los demás ficticios
 
-        document.getElementById("nombre").innerText = data.nombre ?? "--";
-        document.getElementById("edad").innerText = data.edad ?? "--";
-        document.getElementById("genero").innerText = data.genero ?? "--";
-        document.getElementById("area").innerText = data.area ?? "--";
-        document.getElementById("puesto").innerText = data.puesto ?? "--";
-        document.getElementById("discapacidad").innerText =
-          data.discapacidades ?? "--";
-        document.getElementById("fechaIngreso").innerText =
-          data.fechaIngreso ?? "--";
+      // Bases de empleados ficticios
+      let bases = {
+        2: { temp: 26.0, hum: 50.0, ldr: 600, gas: 80 },
+        3: { temp: 27.5, hum: 55.0, ldr: 650, gas: 90 },
+        4: { temp: 25.5, hum: 52.0, ldr: 620, gas: 85 },
+      };
+
+      // 📡 Crear tarjeta
+      function crearTarjeta(id) {
+        return `
+      <div class="profile-card" id="empleado-${id}">
+        <h2 id="nombre-${id}">Empleado ${id}</h2>
+        <div class="risk-bar">
+          <div class="bar-container">
+            <div id="bar-${id}" class="bar"></div>
+          </div>
+          <p id="riesgo-text-${id}">--</p>
+        </div>
+        <div class="sensors">
+          <div class="sensor-card"><h3>🌡 Temp</h3><span id="temp-${id}">-- °C</span></div>
+          <div class="sensor-card"><h3>💧 Hum</h3><span id="hum-${id}">-- %</span></div>
+          <div class="sensor-card"><h3>🔆 LDR</h3><span id="ldr-${id}">--</span></div>
+          <div class="sensor-card"><h3>💡 LED</h3><span id="led-${id}">--</span></div>
+          <div class="sensor-card"><h3>🛑 Gas</h3><span id="gas-${id}">--</span></div>
+          <div class="sensor-card"><h3>🚨 Alarma</h3><span id="gas_alarm-${id}">--</span></div>
+          <div class="sensor-card"><h3>⏱ Hora</h3><span id="hora-${id}">--</span></div>
+        </div>
+      </div>
+    `;
       }
 
-      async function cargarRiesgo() {
-        const res = await fetch("/riesgo/1"); // 👈 idEmpleado
-        const data = await res.json();
-
-        const bar = document.getElementById("bar");
-        const text = document.getElementById("riesgo-text");
-
-        bar.style.width = data.riesgo + "%";
-        bar.style.background = data.color;
-        text.innerText = `${data.nivel} (${data.riesgo}%)`;
-
-        console.log("Factores de riesgo:", data.factores);
+      // 📡 Cargar tarjetas
+      function cargarTarjetas() {
+        const cont = document.getElementById("empleados-container");
+        empleados.forEach((id) => {
+          cont.innerHTML += crearTarjeta(id);
+        });
       }
 
-      // Actualizar cada 5s
-      setInterval(cargarRiesgo, 1000);
-      cargarRiesgo();
+      // 🎲 Generar datos ficticios estables
+      function generarDatosFicticios(id) {
+        let base = bases[id];
+        return {
+          temp: (base.temp + (Math.random() * 0.6 - 0.3)).toFixed(1), // ±0.3
+          hum: (base.hum + (Math.random() * 1.0 - 0.5)).toFixed(1),
+          ldr: Math.floor(base.ldr + (Math.random() * 10 - 5)),
+          led: 1,
+          gas: (base.gas + (Math.random() * 2 - 1)).toFixed(1),
+          gas_alarm: 0,
+          hora: new Date().toLocaleTimeString(),
+        };
+      }
 
-      // 📡 Actualizar sensores en tiempo real
-      async function actualizarDatos() {
-        const res = await fetch("/get_datos");
-        const data = await res.json();
+      // 📊 Calcular riesgo ficticio en JS
+      function calcularRiesgo(datos) {
+        let riesgo = 20; // base bajo
+        if (datos.temp > 28) riesgo += 10;
+        if (datos.hum < 45 || datos.hum > 60) riesgo += 10;
+        if (datos.gas > 100) riesgo += 20;
+        if (datos.gas_alarm) riesgo = 80;
+        return Math.min(100, Math.max(0, riesgo));
+      }
 
-        document.getElementById("temp").innerText = (data.temp ?? "--") + " °C";
-        document.getElementById("hum").innerText = (data.hum ?? "--") + " %";
-        document.getElementById("ldr").innerText = data.ldr ?? "--";
-        document.getElementById("led").innerText = data.led == 1 ? "ON" : "OFF";
-        document.getElementById("gas").innerText = data.gas ?? "--";
-        document.getElementById("gas_alarm").innerText =
-          data.gas_alarm == 1 ? "⚠️ Detectado" : "✅ Normal";
-        document.getElementById("hora").innerText = data.hora ?? "--";
+      // 📡 Actualizar datos de cada empleado
+      async function actualizarEmpleado(id) {
+        if (id === 1) {
+          // Empleado real → datos y riesgo desde backend
+          try {
+            const res = await fetch("/get_datos");
+            const datos = await res.json();
+            document.getElementById(`temp-${id}`).innerText =
+              datos.temp + " °C";
+            document.getElementById(`hum-${id}`).innerText = datos.hum + " %";
+            document.getElementById(`ldr-${id}`).innerText = datos.ldr;
+            document.getElementById(`led-${id}`).innerText = datos.led
+              ? "ON"
+              : "OFF";
+            document.getElementById(`gas-${id}`).innerText = datos.gas;
+            document.getElementById(`gas_alarm-${id}`).innerText =
+              datos.gas_alarm ? "⚠️ Detectado" : "✅ Normal";
+            document.getElementById(`hora-${id}`).innerText = datos.hora;
+
+            // Riesgo real
+            const r = await fetch(`/riesgo/${id}`);
+            const riesgo = await r.json();
+            const bar = document.getElementById(`bar-${id}`);
+            const text = document.getElementById(`riesgo-text-${id}`);
+            bar.style.width = riesgo.riesgo + "%";
+            bar.style.background =
+              riesgo.riesgo >= 70
+                ? "red"
+                : riesgo.riesgo >= 50
+                ? "orange"
+                : riesgo.riesgo >= 30
+                ? "yellow"
+                : "green";
+            text.innerText = `${riesgo.nivel} (${riesgo.riesgo}%)`;
+          } catch (e) {
+            console.error("Error datos reales:", e);
+          }
+        } else {
+          // Empleados ficticios → datos simulados en JS
+          const datos = generarDatosFicticios(id);
+          document.getElementById(`temp-${id}`).innerText = datos.temp + " °C";
+          document.getElementById(`hum-${id}`).innerText = datos.hum + " %";
+          document.getElementById(`ldr-${id}`).innerText = datos.ldr;
+          document.getElementById(`led-${id}`).innerText = datos.led
+            ? "ON"
+            : "OFF";
+          document.getElementById(`gas-${id}`).innerText = datos.gas;
+          document.getElementById(`gas_alarm-${id}`).innerText = datos.gas_alarm
+            ? "⚠️ Detectado"
+            : "✅ Normal";
+          document.getElementById(`hora-${id}`).innerText = datos.hora;
+
+          // Riesgo ficticio calculado
+          const riesgo = calcularRiesgo(datos);
+          const bar = document.getElementById(`bar-${id}`);
+          const text = document.getElementById(`riesgo-text-${id}`);
+          bar.style.width = riesgo + "%";
+          bar.style.background =
+            riesgo >= 70
+              ? "red"
+              : riesgo >= 50
+              ? "orange"
+              : riesgo >= 30
+              ? "yellow"
+              : "green";
+          text.innerText = `${
+            riesgo >= 70
+              ? "Crítico"
+              : riesgo >= 50
+              ? "Alto"
+              : riesgo >= 30
+              ? "Moderado"
+              : "Bajo"
+          } (${riesgo}%)`;
+        }
       }
 
       // Inicializar
-      cargarEmpleado();
-      setInterval(actualizarDatos, 1000);
+      cargarTarjetas();
+      setInterval(() => {
+        empleados.forEach((id) => actualizarEmpleado(id));
+      }, 3000); // cada 3s
     </script>
   </body>
 </html>
