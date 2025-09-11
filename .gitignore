@@ -1,0 +1,6 @@
+# Ignorar variables secretas
+.env
+
+# Archivos de Python
+__pycache__/
+*.pyc
