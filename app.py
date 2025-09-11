@@ -766,6 +766,63 @@ def empleados_con_prediccion():
         print("❌ Error en empleados_con_prediccion:", e)
         return jsonify({"error": "Error interno"}), 500
 
+@app.route('/api/metricas')
+def get_metricas():
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    query = """
+    SELECT 
+        idEmpleado,
+        Fecha,
+        Hora,
+        TempPromedio,
+        HumedadPromedio,
+        GasPromedio,
+        GasMaximo,
+        LuzPromedio,
+        AlarmasActivadas,
+        IndiceExposicion,
+        HoraSegura
+    FROM vw_metricas_sensores
+    """
+
+    cursor.execute(query)
+    rows = cursor.fetchall()
+
+    data = []
+    for row in rows:
+        data.append({
+            "idEmpleado": row.idEmpleado,
+            "fecha": str(row.Fecha),
+            "hora": row.Hora,
+            "tempPromedio": float(row.TempPromedio),
+            "humedadPromedio": float(row.HumedadPromedio),
+            "gasPromedio": float(row.GasPromedio),
+            "gasMaximo": float(row.GasMaximo),
+            "luzPromedio": float(row.LuzPromedio),
+            "alarmasActivadas": int(row.AlarmasActivadas),
+            "indiceExposicion": float(row.IndiceExposicion),
+            "horaSegura": row.HoraSegura
+        })
+
+    return jsonify(data)
+
+
+@app.route('/api/empleados')
+def get_empleados():
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT DISTINCT idEmpleado FROM datosSensores ORDER BY idEmpleado")
+        rows = cursor.fetchall()
+        cursor.close()
+        conn.close()
+        return jsonify([row[0] for row in rows])
+    except Exception as e:
+        print("❌ Error en get_empleados:", e)
+        return jsonify([])
+
 
 
 
@@ -777,6 +834,11 @@ def empleados_con_prediccion():
 @app.route("/")
 def index():
     return render_template("index.html")
+
+@app.route("/dashboard")
+def dashboard():
+    return render_template("dashboard.html")
+
 
 # ==============================
 # 🚀 Run

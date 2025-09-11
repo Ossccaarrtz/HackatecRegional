@@ -1,314 +1,316 @@
 <!DOCTYPE html>
 <html lang="es">
   <head>
-    <meta charset="utf-8" />
-    <title>Dashboard de Riesgos – Casco Inteligente</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta charset="UTF-8" />
+    <title>Dashboard Seguridad Empleados</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
     <style>
-      :root {
-        --bg: #0f172a;
-        --card: #1e293b;
-        --accent: #3b82f6;
-        --ok: #16a34a;
-        --warn: #f59e0b;
-        --high: #f97316;
-        --crit: #ef4444;
-      }
-      * {
-        box-sizing: border-box;
-      }
       body {
-        margin: 0;
-        font-family: "Segoe UI", Roboto, Arial, sans-serif;
-        background: linear-gradient(180deg, #0b1220 0%, #0f172a 100%);
-        color: #f1f5f9;
-      }
-      header {
-        padding: 20px;
-        border-bottom: 1px solid #1f2937;
-        position: sticky;
-        top: 0;
-        background: #0b1220;
-        z-index: 10;
-        text-align: center;
+        font-family: Arial, sans-serif;
+        background: #f4f6f9;
+        margin: 20px;
+        color: #333;
       }
       h1 {
-        margin: 0;
-        font-size: 26px;
-        color: #f8fafc;
+        text-align: center;
+        margin-bottom: 20px;
       }
-      main {
-        padding: 24px;
-        max-width: 1400px;
-        margin: 0 auto;
+      select,
+      input[type="date"] {
+        padding: 8px;
+        font-size: 16px;
+        border-radius: 6px;
+        margin: 0 10px 20px 10px;
       }
-      .section {
-        margin-bottom: 40px;
-      }
-      .grid {
+      .dashboard {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
         gap: 20px;
       }
       .card {
-        background: var(--card);
-        border-radius: 16px;
-        padding: 18px;
-        box-shadow: 0 6px 15px rgba(0, 0, 0, 0.4);
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
-      }
-      .card:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 12px 25px rgba(0, 0, 0, 0.5);
-      }
-      .hdr {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 8px;
-      }
-      .name {
-        font-weight: 600;
-        font-size: 18px;
-        color: #f1f5f9;
-      }
-      .muted {
-        color: #94a3b8;
-        font-size: 13px;
-      }
-      .row {
-        display: flex;
-        gap: 10px;
-        flex-wrap: wrap;
-        margin-top: 12px;
+        background: white;
+        border-radius: 12px;
+        padding: 20px;
+        box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.1);
       }
       .kpi {
-        flex: 1 1 auto;
-        background: #0b1220;
-        border: 1px solid #1f2937;
-        border-radius: 12px;
-        padding: 10px;
-        text-align: center;
-        min-width: 110px;
+        font-size: 20px;
+        font-weight: bold;
+        color: #007bff;
       }
-      .kpi h4 {
-        margin: 4px 0;
-        font-size: 18px;
-        color: #f8fafc;
-      }
-      .kpi p {
-        margin: 0;
-        font-size: 12px;
-        color: #9ca3af;
-      }
-      .badge {
-        display: inline-block;
-        padding: 4px 10px;
-        border-radius: 999px;
-        font-size: 12px;
-        font-weight: 600;
-      }
-      .bajo {
-        background: rgba(22, 163, 74, 0.15);
-        color: #86efac;
-        border: 1px solid rgba(22, 163, 74, 0.5);
-      }
-      .moderado {
-        background: rgba(245, 158, 11, 0.15);
-        color: #fde68a;
-        border: 1px solid rgba(245, 158, 11, 0.5);
-      }
-      .alto {
-        background: rgba(249, 115, 22, 0.15);
-        color: #fdba74;
-        border: 1px solid rgba(249, 115, 22, 0.5);
-      }
-      .critico {
-        background: rgba(239, 68, 68, 0.15);
-        color: #fca5a5;
-        border: 1px solid rgba(239, 68, 68, 0.5);
-      }
-      .footer {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-top: 12px;
-      }
-      a.btn {
-        text-decoration: none;
-        background: var(--accent);
-        padding: 6px 12px;
-        border-radius: 8px;
-        color: white;
-        font-weight: 600;
-        font-size: 12px;
-        transition: background 0.2s;
-      }
-      a.btn:hover {
-        background: #2563eb;
-      }
-      canvas {
-        background: #0b1220;
-        border-radius: 16px;
-        padding: 16px;
+      .info p {
+        margin: 5px 0;
+        font-size: 15px;
       }
     </style>
   </head>
   <body>
-    <header>
-      <h1>🛡️ Dashboard de Predicción de Riesgos</h1>
-      <div class="muted">IA + Sensores en tiempo real</div>
-    </header>
+    <h1>📊 Dashboard de Seguridad en Tiempo Real</h1>
 
-    <main>
-      <!-- Cards de empleados -->
-      <div class="section">
-        <h2>👷 Empleados</h2>
-        <div id="grid" class="grid"></div>
+    <div style="text-align: center">
+      <label for="empleado">Seleccionar Empleado: </label>
+      <select id="empleado"></select>
+
+      <label for="fechaFiltro">Fecha: </label>
+      <input type="date" id="fechaFiltro" />
+    </div>
+
+    <div class="dashboard">
+      <!-- Información personal -->
+      <div class="card info">
+        <h3>👤 Información del Empleado</h3>
+        <p><b>Nombre:</b> <span id="nombre"></span></p>
+        <p><b>Edad:</b> <span id="edad"></span></p>
+        <p><b>Género:</b> <span id="genero"></span></p>
+        <p><b>Área:</b> <span id="area"></span></p>
+        <p><b>Puesto:</b> <span id="puesto"></span></p>
+        <p><b>Fecha Ingreso:</b> <span id="fechaIngreso"></span></p>
+        <p><b>Discapacidades:</b> <span id="discapacidades"></span></p>
       </div>
 
-      <!-- Distribución de riesgos -->
-      <div class="section">
-        <h2>📊 Distribución de Riesgos</h2>
-        <canvas id="chartRiesgos"></canvas>
+      <!-- KPIs -->
+      <div class="card">
+        <h3>⚡ KPIs</h3>
+        <p class="kpi" id="tempKPI">Temp: -- °C</p>
+        <p class="kpi" id="humedadKPI">Humedad: -- %</p>
+        <p class="kpi" id="gasKPI">Gas Promedio: --</p>
+        <p class="kpi" id="gasMaxKPI">Gas Máximo: --</p>
+        <p class="kpi" id="alarmasKPI">Alarmas: --</p>
+        <p class="kpi" id="exposicionKPI">Exposición: -- %</p>
       </div>
 
-      <!-- Probabilidades del modelo -->
-      <div class="section">
-        <h2>🔮 Probabilidades del Modelo (ejemplo empleado 1)</h2>
-        <canvas id="chartProbas"></canvas>
+      <!-- Gráficas -->
+      <div class="card">
+        <h3>🌡️ Temperatura Promedio</h3>
+        <canvas id="tempChart"></canvas>
       </div>
-    </main>
 
-    <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+      <div class="card">
+        <h3>💧 Humedad Promedio</h3>
+        <canvas id="humedadChart"></canvas>
+      </div>
+
+      <div class="card">
+        <h3>🛑 Gas Promedio</h3>
+        <canvas id="gasChart"></canvas>
+      </div>
+
+      <div class="card">
+        <h3>🚨 Alarmas Activadas</h3>
+        <canvas id="alarmasChart"></canvas>
+      </div>
+    </div>
+
     <script>
-      function claseNivel(nivel) {
-        if (!nivel) return "badge";
-        const n = nivel.toLowerCase();
-        if (n.includes("bajo")) return "badge bajo";
-        if (n.includes("moder")) return "badge moderado";
-        if (n.includes("alto")) return "badge alto";
-        if (n.includes("crit")) return "badge critico";
-        return "badge";
+      let tempChart, humedadChart, gasChart, alarmasChart;
+
+      // Endpoints
+      async function fetchEmpleados() {
+        const res = await fetch("/api/empleados");
+        return await res.json();
       }
 
-      function fmt(val, suf = "") {
-        if (val === null || val === undefined) return "--";
-        return `${val}${suf}`;
+      async function fetchEmpleado(idEmpleado) {
+        const res = await fetch(`/empleado/${idEmpleado}`);
+        return await res.json();
       }
 
-      let chartRiesgos, chartProbas;
+      async function fetchMetricas() {
+        const res = await fetch("/api/metricas");
+        return await res.json();
+      }
 
-      async function cargar() {
-        const grid = document.getElementById("grid");
-        grid.innerHTML = "<p class='muted'>Cargando...</p>";
-        try {
-          const res = await fetch("/api/empleados_con_prediccion");
-          const data = await res.json();
-          grid.innerHTML = "";
+      // Llenar combo empleados
+      async function cargarEmpleados() {
+        const empleados = await fetchEmpleados();
+        const select = document.getElementById("empleado");
+        select.innerHTML = "";
 
-          // --- Tarjetas ---
-          data.forEach((emp) => {
-            const pred =
-              emp.prediccion && emp.prediccion.nivel
-                ? emp.prediccion.nivel
-                : "Sin modelo";
-            const nivelCls = claseNivel(pred);
-            const s = emp.ultimoSensor || {};
-            const card = document.createElement("div");
-            card.className = "card";
-            card.innerHTML = `
-              <div class="hdr">
-                <div class="name">${emp.nombre}</div>
-                <span class="${nivelCls}">${pred}</span>
-              </div>
-              <div class="muted">Edad: ${fmt(emp.edad)} | Discap.: ${
-              emp.discapacidades || "Ninguna"
-            }</div>
-              <div class="row">
-                <div class="kpi"><h4>${fmt(
-                  s.temperatura,
-                  " °C"
-                )}</h4><p>Temperatura</p></div>
-                <div class="kpi"><h4>${fmt(
-                  s.humedad,
-                  " %"
-                )}</h4><p>Humedad</p></div>
-                <div class="kpi"><h4>${fmt(
-                  s.gasAlarma
-                )}</h4><p>Gas Alarma</p></div>
-                <div class="kpi"><h4>${fmt(s.ldr)}</h4><p>Luz (LDR)</p></div>
-              </div>
-              <div class="footer">
-                <div class="muted">Último dato: ${s.fechaHora || "--"}</div>
-                <a class="btn" href="/detalle/${emp.idEmpleado}">Ver detalle</a>
-              </div>
-            `;
-            grid.appendChild(card);
-          });
+        empleados.forEach((emp) => {
+          const option = document.createElement("option");
+          option.value = emp;
+          option.textContent = `Empleado ${emp}`;
+          select.appendChild(option);
+        });
 
-          // --- Gráfica de distribución ---
-          const conteo = { Bajo: 0, Moderado: 0, Alto: 0, Crítico: 0 };
-          data.forEach((emp) => {
-            if (emp.prediccion && emp.prediccion.nivel) {
-              conteo[emp.prediccion.nivel] =
-                (conteo[emp.prediccion.nivel] || 0) + 1;
-            }
-          });
-          const ctx1 = document.getElementById("chartRiesgos").getContext("2d");
-          if (chartRiesgos) chartRiesgos.destroy();
-          chartRiesgos = new Chart(ctx1, {
-            type: "doughnut",
-            data: {
-              labels: Object.keys(conteo),
-              datasets: [
-                {
-                  data: Object.values(conteo),
-                  backgroundColor: ["#16a34a", "#f59e0b", "#f97316", "#ef4444"],
-                },
-              ],
-            },
-          });
-
-          // --- Gráfica de probabilidades del primer empleado ---
-          if (
-            data[0] &&
-            data[0].prediccion &&
-            data[0].prediccion.probabilidades
-          ) {
-            const probs = data[0].prediccion.probabilidades;
-            const ctx2 = document
-              .getElementById("chartProbas")
-              .getContext("2d");
-            if (chartProbas) chartProbas.destroy();
-            chartProbas = new Chart(ctx2, {
-              type: "bar",
-              data: {
-                labels: Object.keys(probs),
-                datasets: [
-                  {
-                    label: "Probabilidades",
-                    data: Object.values(probs),
-                    backgroundColor: "#3b82f6",
-                  },
-                ],
-              },
-              options: {
-                scales: {
-                  y: { beginAtZero: true, max: 1 },
-                },
-              },
-            });
-          }
-        } catch (e) {
-          grid.innerHTML = "<p>Error cargando datos.</p>";
-          console.error(e);
+        if (empleados.length > 0) {
+          select.value = empleados[0];
+          renderDashboard();
         }
       }
 
-      cargar();
-      setInterval(cargar, 15000);
+      // Renderizar dashboard
+      async function renderDashboard() {
+        const idEmpleado = parseInt(document.getElementById("empleado").value);
+        const fechaSeleccionada = document.getElementById("fechaFiltro").value;
+
+        if (isNaN(idEmpleado)) return;
+
+        // Datos personales
+        const empleado = await fetchEmpleado(idEmpleado);
+        if (!empleado.error) {
+          document.getElementById("nombre").innerText = empleado.nombre;
+          document.getElementById("edad").innerText = empleado.edad;
+          document.getElementById("genero").innerText = empleado.genero;
+          document.getElementById("area").innerText = empleado.area;
+          document.getElementById("puesto").innerText = empleado.puesto;
+          document.getElementById("fechaIngreso").innerText =
+            empleado.fechaIngreso;
+          document.getElementById("discapacidades").innerText =
+            empleado.discapacidades;
+        }
+
+        // Métricas
+        const data = await fetchMetricas();
+        let empleadoData = data.filter((d) => d.idEmpleado === idEmpleado);
+
+        // 🔹 Filtrar por fecha seleccionada
+        if (fechaSeleccionada) {
+          empleadoData = empleadoData.filter(
+            (d) => d.fecha === fechaSeleccionada
+          );
+        }
+
+        if (empleadoData.length === 0) {
+          console.warn("⚠️ No hay métricas para este empleado en esa fecha");
+          return;
+        }
+
+        // Ordenar cronológicamente
+        empleadoData.sort((a, b) => {
+          const fechaA = new Date(
+            `${a.fecha}T${String(a.hora).padStart(2, "0")}:00:00`
+          );
+          const fechaB = new Date(
+            `${b.fecha}T${String(b.hora).padStart(2, "0")}:00:00`
+          );
+          return fechaA - fechaB;
+        });
+
+        // KPIs con último registro
+        const ultimo = empleadoData[empleadoData.length - 1];
+        document.getElementById(
+          "tempKPI"
+        ).innerText = `Temp: ${ultimo.tempPromedio.toFixed(1)} °C`;
+        document.getElementById(
+          "humedadKPI"
+        ).innerText = `Humedad: ${ultimo.humedadPromedio.toFixed(1)} %`;
+        document.getElementById(
+          "gasKPI"
+        ).innerText = `Gas Promedio: ${ultimo.gasPromedio.toFixed(1)}`;
+        document.getElementById(
+          "gasMaxKPI"
+        ).innerText = `Gas Máximo: ${ultimo.gasMaximo.toFixed(1)}`;
+        document.getElementById(
+          "alarmasKPI"
+        ).innerText = `Alarmas: ${ultimo.alarmasActivadas}`;
+        document.getElementById(
+          "exposicionKPI"
+        ).innerText = `Exposición: ${ultimo.indiceExposicion.toFixed(1)} %`;
+
+        // Datos gráficas
+        const fechas = empleadoData.map(
+          (d) => new Date(`${d.fecha}T${String(d.hora).padStart(2, "0")}:00:00`)
+        );
+        const temps = empleadoData.map((d) => d.tempPromedio);
+        const humedades = empleadoData.map((d) => d.humedadPromedio);
+        const gases = empleadoData.map((d) => d.gasPromedio);
+        const alarmas = empleadoData.map((d) => d.alarmasActivadas);
+
+        // Limpiar gráficas previas
+        if (tempChart) tempChart.destroy();
+        if (humedadChart) humedadChart.destroy();
+        if (gasChart) gasChart.destroy();
+        if (alarmasChart) alarmasChart.destroy();
+
+        const timeOptions = {
+          scales: {
+            x: {
+              type: "time",
+              time: {
+                unit: "hour",
+                displayFormats: { hour: "HH:mm" },
+                tooltipFormat: "yyyy-MM-dd HH:mm",
+              },
+              ticks: { stepSize: 2 },
+            },
+          },
+        };
+
+        tempChart = new Chart(document.getElementById("tempChart"), {
+          type: "line",
+          data: {
+            labels: fechas,
+            datasets: [
+              {
+                label: "°C",
+                data: temps,
+                borderColor: "red",
+                fill: false,
+                tension: 0.3,
+              },
+            ],
+          },
+          options: timeOptions,
+        });
+
+        humedadChart = new Chart(document.getElementById("humedadChart"), {
+          type: "line",
+          data: {
+            labels: fechas,
+            datasets: [
+              {
+                label: "%",
+                data: humedades,
+                borderColor: "blue",
+                fill: false,
+                tension: 0.3,
+              },
+            ],
+          },
+          options: timeOptions,
+        });
+
+        gasChart = new Chart(document.getElementById("gasChart"), {
+          type: "line",
+          data: {
+            labels: fechas,
+            datasets: [
+              {
+                label: "Gas",
+                data: gases,
+                borderColor: "green",
+                fill: false,
+                tension: 0.3,
+              },
+            ],
+          },
+          options: timeOptions,
+        });
+
+        alarmasChart = new Chart(document.getElementById("alarmasChart"), {
+          type: "bar",
+          data: {
+            labels: fechas,
+            datasets: [
+              { label: "Alarmas", data: alarmas, backgroundColor: "orange" },
+            ],
+          },
+          options: timeOptions,
+        });
+      }
+
+      // Eventos
+      document
+        .getElementById("empleado")
+        .addEventListener("change", renderDashboard);
+      document
+        .getElementById("fechaFiltro")
+        .addEventListener("change", renderDashboard);
+
+      // Inicializar
+      cargarEmpleados();
     </script>
   </body>
 </html>
