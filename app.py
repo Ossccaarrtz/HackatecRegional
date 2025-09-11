@@ -31,6 +31,9 @@ load_dotenv()
 account_sid = os.getenv("account_sid")
 auth_token = os.getenv("auth_token")
 modelo_riesgo = joblib.load("modelo_riesgo.pkl")
+modelo_fatiga = joblib.load("modelo_fatiga.pkl")
+modelo_anomalias = joblib.load("modelo_anomalias.pkl")
+
 
 client = Client(account_sid, auth_token)
 
@@ -941,6 +944,57 @@ def prediccion_riesgo():
 @app.route("/predictivo")
 def predictivo():
     return render_template("predictivo.html")
+
+
+@app.route("/api/fatiga", methods=["POST"])
+def prediccion_fatiga():
+    try:
+        data = request.get_json()
+
+        # usamos solo las variables relevantes
+        df = pd.DataFrame([{
+            "edad": data["edad"],
+            "temperatura": data["temperatura"],
+            "humedad": data["humedad"],
+            "ldr": data["ldr"]
+        }])
+
+        pred = modelo_fatiga.predict(df)[0]
+        prob = modelo_fatiga.predict_proba(df)[0]
+
+        return jsonify({
+            "prediccion": pred,
+            "probabilidades": {
+                clase: float(prob[i]) for i, clase in enumerate(modelo_fatiga.classes_)
+            }
+        })
+
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    
+@app.route("/api/anomalias", methods=["POST"])
+def detectar_anomalias():
+    try:
+        data = request.get_json()
+
+        df = pd.DataFrame([{
+    "temperatura": data["temperatura"],
+    "humedad": data["humedad"],
+    "ldr": data["ldr"],
+    "gasNivel": data["gasNivel"]  # 👈 corregido
+}])
+
+
+        pred = modelo_anomalias.predict(df)[0]   # -1 = anómalo, 1 = normal
+        score = modelo_anomalias.decision_function(df)[0]
+
+        return jsonify({
+            "resultado": "Anómalo" if pred == -1 else "Normal",
+            "score": float(score)
+        })
+
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
 
 
 

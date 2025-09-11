@@ -12,13 +12,18 @@
       h1 {
         text-align: center;
       }
+      .container {
+        display: flex;
+        gap: 20px;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
       .card {
         background: white;
         padding: 20px;
         border-radius: 12px;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-        max-width: 500px;
-        margin: auto;
+        width: 400px;
         text-align: center;
       }
       .nivel {
@@ -33,7 +38,8 @@
         color: orange;
       }
       .Alto,
-      .Crítico {
+      .Crítico,
+      .Anómalo {
         color: red;
       }
       .probabilidades {
@@ -57,32 +63,70 @@
     </style>
   </head>
   <body>
-    <h1>Predicción de Riesgo en Tiempo Real</h1>
-    <div class="card">
-      <div id="nivel" class="nivel">Esperando datos...</div>
-      <div class="probabilidades" id="probs"></div>
-      <div
-        id="datosSensor"
-        style="margin-top: 15px; font-size: 14px; color: #555"
-      ></div>
+    <h1>Predicciones en Tiempo Real</h1>
+    <div class="container">
+      <!-- Card de Riesgo -->
+      <div class="card">
+        <h2>Modelo de Riesgo</h2>
+        <div id="nivelRiesgo" class="nivel">Esperando datos...</div>
+        <div class="probabilidades" id="probsRiesgo"></div>
+      </div>
+
+      <!-- Card de Fatiga -->
+      <div class="card">
+        <h2>Modelo de Fatiga</h2>
+        <div id="nivelFatiga" class="nivel">Esperando datos...</div>
+        <div class="probabilidades" id="probsFatiga"></div>
+      </div>
+
+      <!-- Card de Anomalías -->
+      <div class="card">
+        <h2>Detección de Anomalías</h2>
+        <div id="nivelAnomalia" class="nivel">Esperando datos...</div>
+        <div
+          id="scoreAnomalia"
+          style="margin-top: 10px; font-size: 14px; color: #555"
+        ></div>
+      </div>
+    </div>
+
+    <div
+      style="
+        max-width: 800px;
+        margin: auto;
+        margin-top: 20px;
+        background: white;
+        padding: 15px;
+        border-radius: 10px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+      "
+    >
+      <h3>Últimos datos del casco</h3>
+      <div id="datosSensor" style="font-size: 14px; color: #555"></div>
     </div>
 
     <script>
-      async function actualizarPrediccion() {
+      async function actualizarPredicciones() {
         try {
-          // 1️⃣ Pedir últimos datos reales del Arduino
+          // 1️⃣ Obtener últimos datos del Arduino
           const resDatos = await fetch("/get_datos");
           const datos = await resDatos.json();
 
           if (!datos.temp) {
-            document.getElementById("nivel").textContent =
+            document.getElementById("nivelRiesgo").textContent =
+              "⏳ Sin datos aún...";
+            document.getElementById("nivelFatiga").textContent =
+              "⏳ Sin datos aún...";
+            document.getElementById("nivelAnomalia").textContent =
               "⏳ Sin datos aún...";
             return;
           }
 
-          // 2️⃣ Enviar esos datos al modelo ML
-          const body = {
-            edad: 30, // ⚠️ aquí puedes traer la edad real del empleado si la tienes
+          // =======================
+          // 2️⃣ Modelo de Riesgo
+          // =======================
+          const bodyRiesgo = {
+            edad: 30,
             temperatura: datos.temp,
             humedad: datos.hum,
             ldr: datos.ldr,
@@ -90,52 +134,119 @@
             gasAlarma: datos.gas_alarm,
           };
 
-          const res = await fetch("/api/prediccion", {
+          const resRiesgo = await fetch("/api/prediccion", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
+            body: JSON.stringify(bodyRiesgo),
           });
-          const json = await res.json();
+          const jsonRiesgo = await resRiesgo.json();
 
-          // 3️⃣ Mostrar predicción
-          document.getElementById("nivel").textContent = json.prediccion;
-          document.getElementById("nivel").className =
-            "nivel " + json.prediccion;
+          document.getElementById("nivelRiesgo").textContent =
+            jsonRiesgo.prediccion;
+          document.getElementById("nivelRiesgo").className =
+            "nivel " + jsonRiesgo.prediccion;
 
-          // 4️⃣ Mostrar probabilidades
-          let html = "";
-          for (const [clase, prob] of Object.entries(json.probabilidades)) {
+          let htmlRiesgo = "";
+          for (const [clase, prob] of Object.entries(
+            jsonRiesgo.probabilidades
+          )) {
             const porcentaje = (prob * 100).toFixed(1);
-            html += `
-            <div>${clase} (${porcentaje}%)</div>
-            <div class="barra"><div class="relleno" style="width:${porcentaje}%; background:${
+            htmlRiesgo += `
+              <div>${clase} (${porcentaje}%)</div>
+              <div class="barra"><div class="relleno" style="width:${porcentaje}%; background:${
               clase === "Bajo"
                 ? "green"
                 : clase === "Moderado"
                 ? "orange"
                 : "red"
             }">${porcentaje}%</div></div>
-          `;
+            `;
           }
-          document.getElementById("probs").innerHTML = html;
+          document.getElementById("probsRiesgo").innerHTML = htmlRiesgo;
 
-          // 5️⃣ Mostrar datos crudos recibidos del Arduino
+          // =======================
+          // 3️⃣ Modelo de Fatiga
+          // =======================
+          const bodyFatiga = {
+            edad: 30,
+            temperatura: datos.temp,
+            humedad: datos.hum,
+            ldr: datos.ldr,
+          };
+
+          const resFatiga = await fetch("/api/fatiga", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(bodyFatiga),
+          });
+          const jsonFatiga = await resFatiga.json();
+
+          document.getElementById("nivelFatiga").textContent =
+            jsonFatiga.prediccion;
+          document.getElementById("nivelFatiga").className =
+            "nivel " + jsonFatiga.prediccion;
+
+          let htmlFatiga = "";
+          for (const [clase, prob] of Object.entries(
+            jsonFatiga.probabilidades
+          )) {
+            const porcentaje = (prob * 100).toFixed(1);
+            htmlFatiga += `
+              <div>${clase} (${porcentaje}%)</div>
+              <div class="barra"><div class="relleno" style="width:${porcentaje}%; background:${
+              clase === "Bajo"
+                ? "green"
+                : clase === "Moderado"
+                ? "orange"
+                : "red"
+            }">${porcentaje}%</div></div>
+            `;
+          }
+          document.getElementById("probsFatiga").innerHTML = htmlFatiga;
+
+          // =======================
+          // 4️⃣ Modelo de Anomalías
+          // =======================
+          const bodyAnomalia = {
+            temperatura: datos.temp,
+            humedad: datos.hum,
+            ldr: datos.ldr,
+            gasNivel: datos.gas,
+          };
+
+          const resAnomalia = await fetch("/api/anomalias", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(bodyAnomalia),
+          });
+          const jsonAnomalia = await resAnomalia.json();
+
+          document.getElementById("nivelAnomalia").textContent =
+            jsonAnomalia.resultado;
+          document.getElementById("nivelAnomalia").className =
+            "nivel " +
+            (jsonAnomalia.resultado === "Anómalo" ? "Anómalo" : "Bajo");
+
+          document.getElementById("scoreAnomalia").textContent =
+            "Score: " + jsonAnomalia.score.toFixed(3);
+
+          // =======================
+          // 5️⃣ Mostrar datos crudos
+          // =======================
           document.getElementById("datosSensor").innerHTML = `
-          <b>Últimos datos recibidos:</b><br>
-          🌡️ Temp: ${datos.temp} °C<br>
-          💧 Humedad: ${datos.hum} %<br>
-          🔆 Luz (LDR): ${datos.ldr}<br>
-          🛑 Gas: ${datos.gas} (alarma: ${datos.gas_alarm})<br>
-          ⏰ Hora: ${datos.hora}
-        `;
+            🌡️ Temp: ${datos.temp} °C<br>
+            💧 Humedad: ${datos.hum} %<br>
+            🔆 Luz (LDR): ${datos.ldr}<br>
+            🛑 Gas: ${datos.gas} (alarma: ${datos.gas_alarm})<br>
+            ⏰ Hora: ${datos.hora}
+          `;
         } catch (err) {
-          console.error("Error obteniendo predicción:", err);
+          console.error("Error obteniendo predicciones:", err);
         }
       }
 
-      // Actualizar cada 3 segundos
-      setInterval(actualizarPrediccion, 3000);
-      actualizarPrediccion();
+      setInterval(actualizarPredicciones, 3000);
+      actualizarPredicciones();
     </script>
   </body>
 </html>
