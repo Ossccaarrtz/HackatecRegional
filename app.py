@@ -1,0 +1,644 @@
+from flask import Flask, request, render_template, jsonify
+import datetime
+import pyodbc
+import json
+from flask import render_template
+from twilio.rest import Client
+from dotenv import load_dotenv
+import os
+
+app = Flask(__name__)
+
+# ==============================
+# 🔌 Conexión a SQL Server
+# ==============================
+def get_connection():
+    conn = pyodbc.connect(
+        "DRIVER={ODBC Driver 17 for SQL Server};"
+        "SERVER=MSI\\SQLEXPRESS01;"   
+        "DATABASE=CascoSeguridad;"           
+        "UID=Empleado;"              
+        "PWD=Hackaton;"           
+        "Encrypt=no;"                 
+    )
+    return conn
+
+load_dotenv()
+
+account_sid = os.getenv("account_sid")
+auth_token = os.getenv("auth_token")
+
+
+client = Client(account_sid, auth_token)
+
+def enviar_sms_alerta(mensaje):
+    try:
+        client.messages.create(
+            body=mensaje,
+            from_="+14439473935",   # tu número de Twilio
+            to="+525657627758"     # número del jefe en formato E.164
+        )
+        print(f"📲 SMS enviado a +525657627758: {mensaje}")
+    except Exception as e:
+        print(f"❌ Error enviando SMS: {e}")
+
+ultimo_sms = None
+cooldown_minutos = 1
+
+
+
+
+# ==============================
+# 📄 Conversión de valores a BIT
+# ==============================
+def to_bit(value):
+    """Convierte valores ON/OFF/1/0/True/False en bit para SQL Server"""
+    if value in [1, "1", True, "ON", "on"]:
+        return 1
+    if value in [0, "0", False, "OFF", "off"]:
+        return 0
+    return None
+
+# ==============================
+# ⚠️ EVALUAR RIESGO SIMPLIFICADO
+# ==============================
+def evaluar_riesgo_empleado(edad, discapacidades, temp, hum, ldr, led, gas_alarm):
+    """
+    Evalúa el riesgo basado en reglas específicas por edad, discapacidades y sensores.
+    Incluye gas_alarm, temperatura, humedad, iluminación y discapacidades.
+    """
+    discapacidades = (discapacidades or "").lower()
+    riesgo_total = 0
+    factores_riesgo = []
+    alertas_criticas = []
+    
+    # ================================
+    # REGLAS POR TEMPERATURA Y EDAD
+    # ================================
+    if edad >= 18 and edad <= 30:  # Jóvenes
+        if temp >= 40:
+            riesgo_total += 35
+            alertas_criticas.append("TEMPERATURA CRÍTICA para joven")
+        elif temp >= 37:
+            riesgo_total += 20
+            factores_riesgo.append("Temperatura elevada en joven")
+        elif temp >= 35:
+            riesgo_total += 10
+            factores_riesgo.append("Temperatura moderada en joven")
+            
+    elif edad >= 31 and edad <= 50:  # Adultos
+        if temp >= 38:
+            riesgo_total += 40
+            alertas_criticas.append("TEMPERATURA CRÍTICA para adulto")
+        elif temp >= 35:
+            riesgo_total += 25
+            factores_riesgo.append("Temperatura elevada en adulto")
+        elif temp >= 33:
+            riesgo_total += 15
+            factores_riesgo.append("Temperatura moderada en adulto")
+            
+    elif edad > 50:  # Adultos mayores
+        if temp >= 35:
+            riesgo_total += 45
+            alertas_criticas.append("TEMPERATURA CRÍTICA para adulto mayor")
+        elif temp >= 32:
+            riesgo_total += 30
+            factores_riesgo.append("Temperatura elevada en adulto mayor")
+        elif temp >= 30:
+            riesgo_total += 20
+            factores_riesgo.append("Temperatura moderada en adulto mayor")
+    
+    # ================================
+    # REGLAS GAS_ALARM (única fuente de gas)
+    # ================================
+    if gas_alarm == 1:
+        riesgo_total += 50
+        alertas_criticas.append("ALARMA CRÍTICA DE GAS activada")
+    elif gas_alarm == 0:
+        factores_riesgo.append("Gas estable (sin alarma)")
+    
+    # ================================
+    # REGLAS HUMEDAD
+    # ================================
+    if hum < 20:
+        riesgo_total += 25
+        alertas_criticas.append("Humedad extremadamente baja (riesgo de deshidratación)")
+    elif hum < 30:
+        riesgo_total += 15
+        factores_riesgo.append("Humedad baja (clima seco)")
+    elif hum > 85:
+        riesgo_total += 25
+        alertas_criticas.append("Humedad extremadamente alta (riesgo de golpe de calor)")
+    elif hum > 70:
+        riesgo_total += 15
+        factores_riesgo.append("Humedad elevada (incomodidad térmica)")
+    
+    # ================================
+    # REGLAS POR DISCAPACIDAD VISUAL
+    # ================================
+    if "visual" in discapacidades:
+        if ldr < 200 and led == 0:
+            riesgo_total += 35
+            alertas_criticas.append("ZONA OSCURA con discapacidad visual")
+        elif ldr < 300:
+            riesgo_total += 20
+            factores_riesgo.append("Baja iluminación con problema visual")
+    
+    # ================================
+    # REGLAS POR DISCAPACIDAD MOTRIZ
+    # ================================
+    if "motriz" in discapacidades or "motora" in discapacidades:
+        if ldr < 150 and led == 0:
+            riesgo_total += 30
+            alertas_criticas.append("RIESGO DE CAÍDA con discapacidad motriz")
+        elif ldr < 250:
+            riesgo_total += 15
+            factores_riesgo.append("Posible tropiezo con problema motriz")
+    
+    # ================================
+    # REGLAS POR DISCAPACIDAD AUDITIVA
+    # ================================
+    if "auditiv" in discapacidades:
+        if gas_alarm == 1:
+            riesgo_total += 25
+            alertas_criticas.append("ALARMA DE GAS activa pero discapacidad auditiva")
+    
+    # ================================
+    # REGLAS POR DISCAPACIDAD RESPIRATORIA
+    # ================================
+    if "respir" in discapacidades:  # "respiratorio" o "respiratoria"
+        if gas_alarm == 1:
+            riesgo_total += 40
+            alertas_criticas.append("ALARMA DE GAS crítica para empleado con discapacidad respiratoria")
+        else:
+            riesgo_total += 15
+            factores_riesgo.append("Empleado con discapacidad respiratoria expuesto (aunque sin alarma)")
+    
+    # ================================
+    # REGLAS COMBINADAS
+    # ================================
+    if edad > 50 and gas_alarm == 1 and temp >= 32:
+        riesgo_total += 25
+        alertas_criticas.append("COMBINACIÓN CRÍTICA: Edad+Gas+Temperatura")
+    
+    # Limitar riesgo máximo
+    riesgo_total = min(riesgo_total, 100)
+    
+    # CLASIFICACIÓN DEL RIESGO
+    if len(alertas_criticas) > 0 or riesgo_total >= 70:
+        nivel = "Crítico"
+    elif riesgo_total >= 50:
+        nivel = "Alto"
+    elif riesgo_total >= 30:
+        nivel = "Moderado"
+    else:
+        nivel = "Bajo"
+    
+    return {
+        'puntuacion': riesgo_total,
+        'nivel': nivel,
+        'factores': factores_riesgo,
+        'alertas_criticas': alertas_criticas
+    }
+
+
+
+
+
+
+# ==============================
+# 📊 REGISTRAR RIESGO EN BD
+# ==============================
+import datetime   # 👈 así lo dejas arriba
+
+def registrar_riesgo(idDato, idEmpleado, evaluacion_riesgo):
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        
+        if evaluacion_riesgo['puntuacion'] >= 30:
+            factores_json = json.dumps({
+                'factores': evaluacion_riesgo['factores'],
+                'alertas_criticas': evaluacion_riesgo['alertas_criticas']
+            }, ensure_ascii=False)
+            
+            fecha_actual = datetime.datetime.now()   # 👈 aquí
+
+            cursor.execute("""
+                INSERT INTO RegistroRiesgos (
+                    idDato, idEmpleado, nivelRiesgo, puntuacionRiesgo, factoresRiesgo, fechaHora
+                ) VALUES (?, ?, ?, ?, ?, ?)
+            """, (
+                idDato,
+                idEmpleado,
+                evaluacion_riesgo['nivel'],
+                evaluacion_riesgo['puntuacion'],
+                factores_json,
+                fecha_actual
+            ))
+            
+            conn.commit()
+            print(f"🚨 Riesgo {evaluacion_riesgo['nivel']} registrado para empleado {idEmpleado} (idDato: {idDato})")
+        
+        cursor.close()
+        conn.close()
+        return True
+    except Exception as e:
+        print(f"❌ Error registrando riesgo: {e}")
+        return False
+
+
+# ==============================
+# 🤖 EVALUACIÓN Y REGISTRO DE RIESGO
+# ==============================
+def evaluar_y_registrar_riesgo(idDato, idEmpleado):
+    global ultimo_sms
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        
+        cursor.execute("""
+            SELECT 
+                e.nombre,
+                e.edad,
+                ISNULL(STUFF((
+                    SELECT ', ' + d.nombre
+                    FROM EmpleadoDiscapacidad ed
+                    INNER JOIN Discapacidad d ON ed.idDiscapacidad = d.idDiscapacidad
+                    WHERE ed.idEmpleado = e.idEmpleado
+                    FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'), 1, 2, ''), '') AS discapacidades,
+                ds.temperatura,
+                ds.humedad,
+                ds.ldr,
+                ds.led,
+                ds.gasAlarma
+            FROM Empleado e
+            INNER JOIN DatosSensores ds ON ds.idEmpleado = e.idEmpleado
+            WHERE e.idEmpleado = ? AND ds.idDato = ?
+        """, (idEmpleado, idDato))
+        
+        result = cursor.fetchone()
+        cursor.close()
+        conn.close()
+        
+        if result:
+            nombre, edad, discapacidades, temp, hum, ldr, led, gas_alarm = result
+            
+            # Evaluar riesgo
+            evaluacion = evaluar_riesgo_empleado(edad, discapacidades, temp, hum, ldr, led, gas_alarm)
+            
+            # Registrar riesgo
+            registrar_riesgo(idDato, idEmpleado, evaluacion)
+
+            # 🚨 Si es crítico, evaluar envío de SMS
+            if evaluacion['nivel'] == 'Crítico':
+                ahora = datetime.datetime.now()
+                if not ultimo_sms or (ahora - ultimo_sms).total_seconds() > cooldown_minutos * 60:
+                    mensaje = f"🚨 ALERTA CRÍTICA: {nombre} en riesgo. Factores: {', '.join(evaluacion['alertas_criticas'])}"
+                    enviar_sms_alerta(mensaje)
+                    ultimo_sms = ahora
+                    print("📲 SMS enviado (alerta crítica)")
+                else:
+                    print("⏳ SMS no enviado (cooldown activo)")
+                    
+    except Exception as e:
+        print(f"❌ Error en evaluación: {e}")
+
+
+# ==============================
+# 📡 Variable para guardar último dato recibido
+# ==============================
+ultimo_dato = {
+    "temp": None,
+    "hum": None,
+    "ldr": None,
+    "led": None,
+    "gas": None,
+    "gas_alarm": None,
+    "hora": None
+}
+
+# ==============================
+# 🔥 Ruta para recibir datos (cada 2 segundos desde Arduino)
+# ==============================
+@app.route("/datos", methods=["POST"])
+def recibir_datos():
+    global ultimo_dato
+    data = request.get_json()
+    if data:
+        # Guardar en variable
+        ultimo_dato["temp"] = data.get("temp")
+        ultimo_dato["hum"] = data.get("hum")
+        ultimo_dato["ldr"] = data.get("ldr")
+        ultimo_dato["led"] = to_bit(data.get("led"))
+        ultimo_dato["gas"] = data.get("gas")
+        ultimo_dato["gas_alarm"] = to_bit(data.get("gas_alarm"))
+        ultimo_dato["hora"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        print("✅ Datos recibidos:", ultimo_dato)
+
+        # Guardar en BD y obtener el ID generado
+        try:
+            conn = get_connection()
+            cursor = conn.cursor()
+
+            cursor.execute("""
+                INSERT INTO DatosSensores (
+                    idEmpleado, temperatura, humedad, ldr, led, gasNivel, gasAlarma, fechaHora
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                1,  # 👈 idEmpleado (ejemplo fijo, luego lo puedes manejar dinámico)
+                ultimo_dato["temp"],
+                ultimo_dato["hum"],
+                ultimo_dato["ldr"],
+                ultimo_dato["led"],
+                ultimo_dato["gas"],
+                ultimo_dato["gas_alarm"],
+                ultimo_dato["hora"]
+            ))
+
+            # Obtener el ID del registro insertado
+            cursor.execute("SELECT @@IDENTITY")
+            idDato = cursor.fetchone()[0]
+            
+            conn.commit()
+            cursor.close()
+            conn.close()
+            
+            print(f"💾 Insert realizado en BD con idDato: {idDato}")
+            
+            # 🚨 EVALUAR RIESGO AUTOMÁTICAMENTE
+            evaluar_y_registrar_riesgo(idDato, 1)  # Para empleado ID 1
+
+        except Exception as e:
+            print("❌ Error insertando en BD:", e)
+
+    return jsonify({"status": "ok", "mensaje": "Datos guardados"})
+
+# ==============================
+# 📤 Ruta para obtener últimos datos
+# ==============================
+@app.route("/get_datos")
+def get_datos():
+    return jsonify(ultimo_dato)
+
+# ==============================
+# 👤 Ruta para obtener empleado
+# ==============================
+@app.route("/empleado/<int:idEmpleado>", methods=["GET"])
+def get_empleado(idEmpleado):
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+
+        # Query con JOINs para traer la info legible
+        cursor.execute("""
+            SELECT 
+                e.idEmpleado,
+                e.nombre,
+                e.edad,
+                g.descripcion AS genero,
+                a.nombre AS area,
+                p.nombre AS puesto,
+                e.fechaIngreso,
+                ISNULL(STUFF((
+                    SELECT ', ' + d.nombre
+                    FROM EmpleadoDiscapacidad ed
+                    INNER JOIN Discapacidad d ON ed.idDiscapacidad = d.idDiscapacidad
+                    WHERE ed.idEmpleado = e.idEmpleado
+                    FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'), 1, 2, ''), 'Ninguna') AS discapacidades
+            FROM Empleado e
+            INNER JOIN Genero g ON e.idGenero = g.idGenero
+            INNER JOIN Area a ON e.idArea = a.idArea
+            INNER JOIN Puesto p ON e.idPuesto = p.idPuesto
+            WHERE e.idEmpleado = ?
+        """, (idEmpleado,))
+
+        row = cursor.fetchone()
+        cursor.close()
+        conn.close()
+
+        if row:
+            empleado = {
+                "idEmpleado": row.idEmpleado,
+                "nombre": row.nombre,
+                "edad": row.edad,
+                "genero": row.genero,
+                "area": row.area,
+                "puesto": row.puesto,
+                "fechaIngreso": row.fechaIngreso.strftime("%Y-%m-%d"),
+                "discapacidades": row.discapacidades
+            }
+            return jsonify(empleado)
+        else:
+            return jsonify({"error": "Empleado no encontrado"}), 404
+
+    except Exception as e:
+        print("❌ Error en get_empleado:", e)
+        return jsonify({"error": "Error al obtener empleado"}), 500
+
+# ==============================
+# ⚠️ RUTA DE CÁLCULO DE RIESGO (usando último dato)
+# ==============================
+@app.route("/riesgo/<int:idEmpleado>", methods=["GET"])
+def calcular_riesgo(idEmpleado):
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+
+        # =============================
+        # Obtener datos del empleado
+        # =============================
+        cursor.execute("""
+            SELECT 
+                e.idEmpleado,
+                e.nombre,
+                e.edad,
+                ISNULL(STUFF((
+                    SELECT ', ' + d.nombre
+                    FROM EmpleadoDiscapacidad ed
+                    INNER JOIN Discapacidad d ON ed.idDiscapacidad = d.idDiscapacidad
+                    WHERE ed.idEmpleado = e.idEmpleado
+                    FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'), 1, 2, ''), '') AS discapacidades
+            FROM Empleado e
+            WHERE e.idEmpleado = ?
+        """, (idEmpleado,))
+        empleado = cursor.fetchone()
+
+        if not empleado:
+            return jsonify({"error": "Empleado no encontrado"}), 404
+
+        # =============================
+        # Obtener último dato de sensores
+        # =============================
+        cursor.execute("""
+            SELECT TOP 1 temperatura, humedad, ldr, led, gasNivel, gasAlarma, fechaHora
+            FROM DatosSensores
+            WHERE idEmpleado = ?
+            ORDER BY fechaHora DESC
+        """, (idEmpleado,))
+        sensor = cursor.fetchone()
+
+        cursor.close()
+        conn.close()
+
+        if not sensor:
+            return jsonify({"error": "No hay datos de sensores"}), 404
+
+        # =============================
+        # Calcular riesgo con nuevas reglas
+        # =============================
+        edad = empleado.edad
+        discapacidades = empleado.discapacidades
+        temp, hum, ldr, led, gas, gas_alarm, fechaHora = sensor
+
+        evaluacion = evaluar_riesgo_empleado(edad, discapacidades, temp, hum, ldr, led, gas_alarm)
+
+        return jsonify({
+            "idEmpleado": empleado.idEmpleado,
+            "nombre": empleado.nombre,
+            "edad": edad,
+            "discapacidades": empleado.discapacidades,
+            "riesgo": evaluacion['puntuacion'],
+            "nivel": evaluacion['nivel'],
+            "factores": evaluacion['factores'],
+            "alertas_criticas": evaluacion['alertas_criticas'],
+            "ultimoRegistro": fechaHora.strftime("%Y-%m-%d %H:%M:%S")
+        })
+
+    except Exception as e:
+        print("❌ Error en calcular_riesgo:", e)
+        return jsonify({"error": "Error interno"}), 500
+
+# ==============================
+# 📋 HISTORIAL DE RIESGOS CON DATOS DE SENSORES
+# ==============================
+@app.route("/historial_riesgos/<int:idEmpleado>", methods=["GET"])
+def get_historial_riesgos(idEmpleado):
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        
+        cursor.execute("""
+            SELECT 
+                r.idRegistro,
+                r.nivelRiesgo,
+                r.puntuacionRiesgo,
+                r.factoresRiesgo,
+                e.nombre,
+                -- Datos del sensor mediante JOIN
+                ds.temperatura,
+                ds.humedad,
+                ds.gasNivel,
+                ds.ldr,
+                ds.led,
+                ds.gasAlarma,
+                ds.fechaHora
+            FROM RegistroRiesgos r
+            INNER JOIN Empleado e ON r.idEmpleado = e.idEmpleado
+            INNER JOIN DatosSensores ds ON r.idDato = ds.idDato
+            WHERE r.idEmpleado = ?
+            ORDER BY ds.fechaHora DESC
+        """, (idEmpleado,))
+        
+        registros = []
+        for row in cursor.fetchall():
+            factores = json.loads(row.factoresRiesgo) if row.factoresRiesgo else {}
+            registros.append({
+                "id": row.idRegistro,
+                "nivel": row.nivelRiesgo,
+                "puntuacion": row.puntuacionRiesgo,
+                "factores": factores,
+                "empleado": row.nombre,
+                "datosSensor": {
+                    "temperatura": float(row.temperatura) if row.temperatura else None,
+                    "humedad": float(row.humedad) if row.humedad else None,
+                    "gasNivel": float(row.gasNivel) if row.gasNivel else None,
+                    "ldr": row.ldr,
+                    "led": bool(row.led),
+                    "gasAlarma": bool(row.gasAlarma),
+                    "fechaHora": row.fechaHora.strftime("%Y-%m-%d %H:%M:%S")
+                }
+            })
+        
+        cursor.close()
+        conn.close()
+        
+        return jsonify(registros)
+        
+    except Exception as e:
+        print("❌ Error en historial_riesgos:", e)
+        return jsonify({"error": "Error interno"}), 500
+    
+
+@app.route("/perfil_seguridad/<int:idEmpleado>", methods=["GET"])
+def perfil_seguridad(idEmpleado):
+    try:
+        conn = get_connection()
+        cur = conn.cursor()
+
+        # Obtener edad del empleado (para reglas de calor extremo)
+        cur.execute("SELECT edad FROM Empleado WHERE idEmpleado = ?", (idEmpleado,))
+        row = cur.fetchone()
+        if not row:
+            return jsonify({"error": "Empleado no encontrado"}), 404
+        edad = row[0]
+
+        # Reglas de temperatura por edad
+        if edad < 30:
+            temp_limite = 37
+        elif edad <= 50:
+            temp_limite = 35
+        else:
+            temp_limite = 32
+
+        # Query de métricas
+        cur.execute("""
+            SELECT 
+                COUNT(CASE WHEN temperatura >= ? THEN 1 END) AS calor_extremo,
+                COUNT(CASE WHEN gasAlarma = 1 THEN 1 END) AS alarmas_gas,
+                COUNT(CASE WHEN ldr < 200 AND led = 0 THEN 1 END) AS baja_visibilidad,
+                AVG(humedad) AS humedad_promedio,
+                COUNT(*) AS total_registros
+            FROM DatosSensores
+            WHERE idEmpleado = ?
+        """, (temp_limite, idEmpleado))
+
+        r = cur.fetchone()
+        cur.close(); conn.close()
+
+        if not r or r.total_registros == 0:
+            return jsonify({"error": "No hay datos de sensores"}), 404
+
+        perfil = {
+            "idEmpleado": idEmpleado,
+            "edad": edad,
+            "tiempo_calor_extremo": int(r.calor_extremo),
+            "veces_alarma_gas": int(r.alarmas_gas),
+            "tiempo_baja_visibilidad": int(r.baja_visibilidad),
+            "humedad_promedio": round(float(r.humedad_promedio or 0), 2),
+            "total_registros": int(r.total_registros)
+        }
+        return jsonify(perfil)
+
+    except Exception as e:
+        print("❌ Error en perfil_seguridad:", e)
+        return jsonify({"error": "Error interno"}), 500
+    
+@app.route("/perfil/<int:idEmpleado>")
+def perfil_seguridad_view(idEmpleado):
+      return render_template("perfil_seguridad.html", idEmpleado=idEmpleado)
+
+
+# ==============================
+#  Página principal
+# ==============================
+@app.route("/")
+def index():
+    return render_template("index.html")
+
+# ==============================
+# 🚀 Run
+# ==============================
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000, debug=True)
