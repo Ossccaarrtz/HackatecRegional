@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>📋 Reporte Médico del Casco – Empleado</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        background: #f3f4f6;
+        margin: 0;
+        padding: 0;
+      }
+      header {
+        background: #1e3a8a;
+        color: white;
+        padding: 20px;
+        text-align: center;
+      }
+      h1 {
+        margin: 0;
+        font-size: 22px;
+      }
+      main {
+        padding: 20px;
+        max-width: 1000px;
+        margin: auto;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 16px;
+        margin-bottom: 30px;
+      }
+      .card {
+        background: white;
+        padding: 16px;
+        border-radius: 12px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+        text-align: center;
+      }
+      .card h3 {
+        margin: 0;
+        font-size: 20px;
+        color: #1e3a8a;
+      }
+      .card p {
+        margin: 6px 0 0;
+        font-size: 14px;
+        color: #374151;
+      }
+      canvas {
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+        padding: 12px;
+        margin-bottom: 30px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>📋 Reporte Médico del Casco – Empleado</h1>
+      <p id="nombreEmpleado"></p>
+    </header>
+
+    <main>
+      <div class="cards">
+        <div class="card">
+          <h3 id="calor">--</h3>
+          <p>Tiempo en calor extremo</p>
+        </div>
+        <div class="card">
+          <h3 id="gas">--</h3>
+          <p>Veces con alarma de gas</p>
+        </div>
+        <div class="card">
+          <h3 id="visibilidad">--</h3>
+          <p>Tiempo en baja visibilidad</p>
+        </div>
+        <div class="card">
+          <h3 id="humedad">--</h3>
+          <p>Promedio de humedad</p>
+        </div>
+      </div>
+
+      <canvas id="chartRiesgos" height="200"></canvas>
+      <canvas id="chartComparacion" height="200"></canvas>
+    </main>
+
+    <script>
+      async function cargarPerfil() {
+        const idEmpleado = 1; // 👈 cambia según el empleado
+        try {
+          const res = await fetch(`/perfil_seguridad/${idEmpleado}`);
+          const data = await res.json();
+
+          if (data.error) {
+            alert("Error: " + data.error);
+            return;
+          }
+
+          // Rellenar tarjetas
+          document.getElementById(
+            "nombreEmpleado"
+          ).textContent = `Empleado #${data.idEmpleado} – Edad: ${data.edad} años`;
+          document.getElementById("calor").textContent =
+            data.tiempo_calor_extremo;
+          document.getElementById("gas").textContent = data.veces_alarma_gas;
+          document.getElementById("visibilidad").textContent =
+            data.tiempo_baja_visibilidad;
+          document.getElementById("humedad").textContent =
+            data.humedad_promedio + " %";
+
+          // Gráfico de barras – perfil de riesgos
+          const ctx = document.getElementById("chartRiesgos").getContext("2d");
+          new Chart(ctx, {
+            type: "bar",
+            data: {
+              labels: ["Calor Extremo", "Alarma Gas", "Baja Visibilidad"],
+              datasets: [
+                {
+                  label: "Frecuencia de Riesgos",
+                  data: [
+                    data.tiempo_calor_extremo,
+                    data.veces_alarma_gas,
+                    data.tiempo_baja_visibilidad,
+                  ],
+                  backgroundColor: ["#ef4444", "#f59e0b", "#3b82f6"],
+                },
+              ],
+            },
+            options: {
+              responsive: true,
+              plugins: { legend: { display: false } },
+            },
+          });
+
+          // Gráfico circular – proporción de riesgos vs total
+          const ctx2 = document
+            .getElementById("chartComparacion")
+            .getContext("2d");
+          new Chart(ctx2, {
+            type: "doughnut",
+            data: {
+              labels: ["Calor", "Gas", "Visibilidad", "Otros"],
+              datasets: [
+                {
+                  data: [
+                    data.tiempo_calor_extremo,
+                    data.veces_alarma_gas,
+                    data.tiempo_baja_visibilidad,
+                    data.total_registros -
+                      (data.tiempo_calor_extremo +
+                        data.veces_alarma_gas +
+                        data.tiempo_baja_visibilidad),
+                  ],
+                  backgroundColor: ["#ef4444", "#f59e0b", "#3b82f6", "#10b981"],
+                },
+              ],
+            },
+          });
+        } catch (e) {
+          console.error("Error cargando perfil:", e);
+        }
+      }
+
+      cargarPerfil();
+    </script>
+  </body>
+</html>
